@@ -28,7 +28,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "tsx --test src/core.test.ts src/game/engine.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/patch-worklets.js"
   },
   "private": true,
   "expo": {
