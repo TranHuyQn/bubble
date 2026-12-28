@@ -34,6 +34,7 @@ import GameScreen from '../components/GameScreen';
 import { mockAds, mockStore } from '../services';
 import { playSfx, startMusic } from '../sound';
 import { clearSave, loadSave, storeSave } from '../storage';
+import { onBubbleKey, setGameKeysActive } from '../../modules/bubble-keys/src';
 
 const CFG = DEFAULT_CONFIG;
 const fmtCountdown = (ms: number) => {
@@ -53,6 +54,11 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState(CFG.premiumFallbackPrice);
   const saveRef = useRef<SaveState | null>(null);
+  const [focused, setFocused] = useState(0); // TV D-pad focus in level grid
+  const [result, setResult] = useState<null | { win: boolean; medal: number; pearls: number; total: number; level: number }>(null);
+  const [resultFocus, setResultFocus] = useState(0);
+  const uiRef = useRef({ focused: 0, volume: 1, playing: null as number | null, result: null as null | { win: boolean; level: number }, resultFocus: 0 });
+  uiRef.current = { focused, volume, playing: playingLevel, result, resultFocus };
 
   const commit = useCallback((next: SaveState) => {
     saveRef.current = next;
@@ -82,6 +88,41 @@ export default function Home() {
     }, 1000);
     return () => clearInterval(id);
   }, [commit]);
+
+  useEffect(() => {
+    setGameKeysActive(true);
+    const off = onBubbleKey((e) => {
+      if (e.action !== 'down') return;
+      const ui = uiRef.current;
+      if (ui.playing != null) return; // GameScreen handles keys
+      if (ui.result) {
+        if (e.key === 'left' || e.key === 'right') setResultFocus((f) => (f === 0 ? 1 : 0));
+        if (e.key === 'ok') {
+          const lvl = ui.result.level;
+          setResult(null);
+          if (ui.resultFocus === 0) startLevel(ui.result.win ? Math.min(75, lvl + 1) : lvl);
+        }
+        if (e.key === 'back') setResult(null);
+        return;
+      }
+      const cols = 5;
+      if (e.key === 'left') {
+        if (ui.focused % cols === 0 && ui.volume > 1) { setVolume(ui.volume - 1); setFocused(ui.focused + cols - 1); }
+        else setFocused(Math.max(0, ui.focused - 1));
+      }
+      if (e.key === 'right') {
+        if (ui.focused % cols === cols - 1 && ui.volume < 5) { setVolume(ui.volume + 1); setFocused(ui.focused - cols + 1); }
+        else setFocused(Math.min(14, ui.focused + 1));
+      }
+      if (e.key === 'jump') setFocused(Math.max(0, ui.focused - cols));
+      if (e.key === 'ok' && e.repeat === 0) {
+        startLevel((ui.volume - 1) * CFG.levelsPerVolume + ui.focused + 1);
+      }
+      if (e.key === 'down') setFocused(Math.min(14, ui.focused + cols));
+    });
+    return () => { off(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [save]);
 
   const levels = useMemo(() => {
     const start = (volume - 1) * CFG.levelsPerVolume + 1;
@@ -119,14 +160,15 @@ export default function Home() {
       next = { ...next, lastInterstitialAt: Date.now() };
     }
     commit(next);
-    Alert.alert(
-      'Level complete',
-      `Medal: ${'★'.repeat(medal)}${'☆'.repeat(3 - medal)} · Pearls ${pearls}/${totalPearls}`,
-    );
+    setResultFocus(0);
+    setResult({ win: true, medal, pearls, total: totalPearls, level });
   };
 
   const handleDie = () => {
+    const level = playingLevel ?? 1;
     setPlayingLevel(null);
+    setResultFocus(0);
+    setResult({ win: false, medal: 0, pearls: 0, total: 0, level });
     if (FREE_PLAY) return;
     const next = loseLife(save, Date.now(), CFG);
     commit(next);
@@ -228,14 +270,14 @@ export default function Home() {
         </Text>
 
         <View style={styles.grid}>
-          {levels.map((level) => {
+          {levels.map((level, idx) => {
             const reason = FREE_PLAY ? 'open' : levelLockReason(save, level, CFG);
             const medal = save.medals[level - 1] ?? 0;
             return (
               <Pressable
                 key={level}
-                onPress={() => startLevel(level)}
-                style={[styles.levelBtn, reason !== 'open' && styles.levelLocked]}
+                onPress={() => { setFocused(idx); startLevel(level); }}
+                style={[styles.levelBtn, reason !== 'open' && styles.levelLocked, idx === focused && styles.levelFocused]}
               >
                 <Text style={styles.levelText}>{reason === 'open' ? level : '🔒'}</Text>
                 <Text style={styles.medalText}>{medal ? '★'.repeat(medal) : ' '}</Text>
@@ -243,6 +285,29 @@ export default function Home() {
             );
           })}
         </View>
+
+        <Text style={styles.hint}>◀ ▶ ▲ ▼ chọn màn · OK chơi · ◀▶ ở mép để đổi volume</Text>
+
+        {result && (
+          <View style={styles.resultOverlay}>
+            <Text style={styles.resultTitle}>{result.win ? '🎉 Qua màn!' : '💔 Thua rồi'}</Text>
+            {result.win && (
+              <Text style={styles.resultBody}>
+                {'★'.repeat(result.medal)}{'☆'.repeat(3 - result.medal)} · Ngọc {result.pearls}/{result.total}
+              </Text>
+            )}
+            <View style={styles.resultRow}>
+              <Pressable style={[styles.resultBtn, resultFocus === 0 && styles.resultBtnFocused]}
+                onPress={() => { const l = result.level; setResult(null); startLevel(result.win ? Math.min(75, l + 1) : l); }}>
+                <Text style={styles.resultBtnText}>{result.win ? '▶ Màn tiếp' : '↻ Chơi lại'}</Text>
+              </Pressable>
+              <Pressable style={[styles.resultBtn, resultFocus === 1 && styles.resultBtnFocused]}
+                onPress={() => setResult(null)}>
+                <Text style={styles.resultBtnText}>☰ Chọn màn</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
 
         {__DEV__ && (
           <View style={styles.devBox}>
@@ -338,11 +403,11 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#082f49' },
-  content: { padding: 20, gap: 16 },
+  content: { padding: 28, gap: 14, alignItems: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20 },
-  title: { color: '#f0f9ff', fontSize: 32, fontWeight: '800' },
+  title: { color: '#f0f9ff', fontSize: 44, fontWeight: '800' },
   meta: { color: '#bae6fd', fontSize: 14 },
-  hint: { color: '#bae6fd', textAlign: 'center' },
+  hint: { color: '#bae6fd', textAlign: 'center', fontSize: 17 },
   premiumBadge: {
     color: '#082f49',
     backgroundColor: '#facc15',
@@ -360,29 +425,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   livesText: { color: '#f0f9ff', fontSize: 16, fontWeight: '700' },
-  volumeRow: { flexDirection: 'row', gap: 8 },
+  volumeRow: { flexDirection: 'row', gap: 10, width: '70%' },
   volumeTab: {
     flex: 1,
     backgroundColor: '#0c4a6e',
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 14,
     alignItems: 'center',
   },
   volumeTabActive: { backgroundColor: '#0284c7' },
-  volumeText: { color: '#f0f9ff', fontWeight: '700' },
-  volumeName: { color: '#e0f2fe', fontSize: 16, fontWeight: '600' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  volumeText: { color: '#f0f9ff', fontWeight: '800', fontSize: 20 },
+  volumeName: { color: '#e0f2fe', fontSize: 22, fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, width: '78%', justifyContent: 'center' },
   levelBtn: {
-    width: '18%',
-    aspectRatio: 0.9,
+    width: '17%',
+    aspectRatio: 1.15,
     backgroundColor: '#38bdf8',
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   levelLocked: { backgroundColor: '#155e75', opacity: 0.65 },
-  levelText: { color: '#082f49', fontSize: 18, fontWeight: '800' },
-  medalText: { color: '#facc15', fontSize: 11 },
+  levelText: { color: '#082f49', fontSize: 30, fontWeight: '800' },
+  levelFocused: { borderWidth: 5, borderColor: '#facc15', backgroundColor: '#7dd3fc', transform: [{ scale: 1.12 }] },
+  medalText: { color: '#f59e0b', fontSize: 16 },
   arena: { flex: 1, margin: 20, backgroundColor: '#0c4a6e', borderRadius: 24, overflow: 'hidden' },
   pearl: { position: 'absolute', width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   pearlText: { color: '#fef9c3', fontSize: 44 },
@@ -396,6 +462,13 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: '#0c4a6e', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, gap: 14 },
   sheetTitle: { color: '#f0f9ff', fontSize: 24, fontWeight: '800' },
   sheetBody: { color: '#bae6fd', fontSize: 15, lineHeight: 21 },
+  resultOverlay: { position: 'absolute', top: '22%', alignSelf: 'center', backgroundColor: 'rgba(8,47,73,0.96)', borderRadius: 28, padding: 36, alignItems: 'center', gap: 16, borderWidth: 3, borderColor: '#38bdf8', zIndex: 10 },
+  resultTitle: { color: '#f0f9ff', fontSize: 40, fontWeight: '800' },
+  resultBody: { color: '#facc15', fontSize: 26, fontWeight: '700' },
+  resultRow: { flexDirection: 'row', gap: 16 },
+  resultBtn: { backgroundColor: '#155e75', borderRadius: 16, paddingVertical: 16, paddingHorizontal: 28 },
+  resultBtnFocused: { backgroundColor: '#facc15', transform: [{ scale: 1.1 }] },
+  resultBtnText: { color: '#082f49', fontSize: 22, fontWeight: '800' },
   devBox: { borderWidth: 1, borderColor: '#155e75', borderRadius: 16, padding: 14, gap: 10 },
   devRow: { flexDirection: 'row', gap: 8 },
   devBtn: { flex: 1, backgroundColor: '#155e75', borderRadius: 10, padding: 10, alignItems: 'center' },

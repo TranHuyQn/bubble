@@ -17,9 +17,10 @@ test('all 75 levels generate with reachable hops and a goal', () => {
     assert.ok(def.platforms.length >= 12, `level ${level} platforms`);
     assert.ok(def.pearls.length >= 20, `level ${level} pearls`);
     assert.ok(def.goalX < def.width);
-    for (let i = 1; i < def.platforms.length; i++) {
-      const prev = def.platforms[i - 1];
-      const cur = def.platforms[i];
+    const ground = def.platforms.filter((pl) => pl.kind === 'ground');
+    for (let i = 1; i < ground.length; i++) {
+      const prev = ground[i - 1];
+      const cur = ground[i];
       const gap = cur.x - (prev.x + prev.w);
       // Max jump distance at full speed is ~245px; keep a safety margin.
       assert.ok(gap < 230, `level ${level} gap ${gap} before platform ${i}`);

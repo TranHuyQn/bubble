@@ -37,9 +37,11 @@ class BubbleKeysModule : Module() {
         KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A -> "left"
         KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_D -> "right"
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W,
+        KeyEvent.KEYCODE_SPACE -> "jump"
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
-        KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A -> "jump"
+        KeyEvent.KEYCODE_BUTTON_A -> "ok"
         KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S -> "down"
+        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> "back"
         else -> return false
       }
       // Let the UI keep D-pad navigation outside gameplay: JS decides by

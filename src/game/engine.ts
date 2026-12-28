@@ -7,13 +7,13 @@ import { LevelDef, platformXAt } from './levels';
  */
 
 export const PHYSICS = {
-  gravity: 1900, // px/s^2
-  moveSpeed: 320, // px/s
-  jumpVelocity: -850, // px/s
-  stompBounce: -560,
-  playerRadius: 22,
-  coyoteSeconds: 0.1,
-  invulnerableSeconds: 1.2,
+  gravity: 1550, // px/s^2
+  moveSpeed: 310, // px/s
+  jumpVelocity: -810, // px/s
+  stompBounce: -600,
+  playerRadius: 30,
+  coyoteSeconds: 0.16,
+  invulnerableSeconds: 1.6,
   killY: 640,
 } as const;
 
@@ -39,6 +39,8 @@ export interface Player {
   vy: number;
   onGround: boolean;
   coyote: number;
+  jumpBuffer: number;
+  prevJump: boolean;
   invulnerable: number;
   facing: 1 | -1;
   roll: number; // radians, for the rolling visual
@@ -74,6 +76,8 @@ export function createGame(def: LevelDef): GameState {
       vy: 0,
       onGround: false,
       coyote: 0,
+      jumpBuffer: 0,
+      prevJump: false,
       invulnerable: 0,
       facing: 1,
       roll: 0,
@@ -96,8 +100,8 @@ function hurt(state: GameState, fromX: number) {
   if (p.invulnerable > 0 || state.status !== 'playing') return;
   state.hearts -= 1;
   p.invulnerable = PHYSICS.invulnerableSeconds;
-  p.vy = -420;
-  p.vx = (p.x < fromX ? -1 : 1) * 240;
+  p.vy = -380;
+  p.vx = (p.x < fromX ? -1 : 1) * 200;
   state.events.push(state.hearts <= 0 ? 'die' : 'hurt');
   if (state.hearts <= 0) state.status = 'dead';
 }
@@ -116,20 +120,24 @@ export function stepGame(state: GameState, input: Input, dt: number): GameState 
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (dir !== 0) p.facing = dir as 1 | -1;
   const targetVx = dir * PHYSICS.moveSpeed;
-  const accel = p.onGround ? 2600 : 1700;
+  const accel = p.onGround ? 2200 : 1500;
   p.vx += Math.max(-accel * dt, Math.min(accel * dt, targetVx - p.vx));
 
-  // Jump (with coyote time).
-  if (input.jump && (p.onGround || p.coyote > 0)) {
+  // Jump (coyote time + input buffer, like Red Ball: forgiving).
+  if (input.jump && !p.prevJump) p.jumpBuffer = 0.14;
+  else p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+  p.prevJump = input.jump;
+  if ((input.jump || p.jumpBuffer > 0) && (p.onGround || p.coyote > 0)) {
+    p.jumpBuffer = 0;
     p.vy = PHYSICS.jumpVelocity;
     p.onGround = false;
     p.coyote = 0;
     state.events.push('jump');
   }
   // Variable jump height: releasing early cuts the rise.
-  if (!input.jump && p.vy < -300) p.vy = -300;
+  if (!input.jump && p.vy < -340) p.vy = -340;
 
-  p.vy = Math.min(1200, p.vy + PHYSICS.gravity * dt);
+  p.vy = Math.min(950, p.vy + PHYSICS.gravity * dt);
 
   const prevBottom = p.y + r;
   p.x += p.vx * dt;
@@ -202,11 +210,10 @@ export function stepGame(state: GameState, input: Input, dt: number): GameState 
     }
   }
 
-  // Checkpoints at the third-points of the level.
-  const progress = p.x / state.def.width;
-  const reached = progress > 0.66 ? 2 : progress > 0.33 ? 1 : 0;
-  if (reached > state.checkpointIndex && p.onGround) {
-    state.checkpointIndex = reached;
+  // Frequent checkpoints (Red Ball-style): every ~700px of safe ground,
+  // so a fall respawns nearby instead of replaying half the level.
+  if (p.onGround && p.x - state.checkpoint.x > 700) {
+    state.checkpointIndex += 1;
     state.checkpoint = { x: p.x, y: p.y };
   }
 

@@ -1,6 +1,6 @@
 import { requireNativeModule } from 'expo-modules-core';
 
-export type BubbleKey = 'left' | 'right' | 'jump' | 'down';
+export type BubbleKey = 'left' | 'right' | 'jump' | 'down' | 'ok' | 'back';
 export interface BubbleKeyEvent {
   key: BubbleKey;
   action: 'down' | 'up';

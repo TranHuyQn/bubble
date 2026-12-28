@@ -7,7 +7,7 @@ import { generateLevel, platformXAt } from '../game/levels';
 import { isMuted, playSfx, setMuted, startMusic } from '../sound';
 import { onBubbleKey, setGameKeysActive } from '../../modules/bubble-keys/src';
 
-const WORLD_H = 560;
+const WORLD_H = 520;
 const SKY: [string, string][] = [
   ['#38bdf8', '#bae6fd'],
   ['#34d399', '#d1fae5'],
@@ -49,6 +49,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
   const shakeRef = useRef(0);
   const trailRef = useRef<{ x: number; y: number; life: number }[]>([]);
   const doneRef = useRef(false);
+  const camRef = useRef(0);
   const game = gameRef.current;
   const volume = game.def.volume;
 
@@ -62,7 +63,8 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
     const offKeys = onBubbleKey((e) => {
       if (e.key === 'left') inputRef.current.left = e.action === 'down';
       if (e.key === 'right') inputRef.current.right = e.action === 'down';
-      if (e.key === 'jump') inputRef.current.jump = e.action === 'down';
+      if (e.key === 'jump' || e.key === 'ok') inputRef.current.jump = e.action === 'down';
+      if (e.key === 'back' && e.action === 'down') onQuit();
     });
 
     const burst = (
@@ -193,8 +195,12 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
   const viewW = size.w / scale;
   const shakeX = (Math.random() - 0.5) * shakeRef.current;
   const shakeY = (Math.random() - 0.5) * shakeRef.current;
-  const camX =
-    Math.max(0, Math.min(game.def.width - viewW, game.player.x - viewW * 0.38)) + shakeX;
+  const camTarget = Math.max(
+    0,
+    Math.min(game.def.width - viewW, game.player.x + game.player.vx * 0.35 - viewW * 0.4),
+  );
+  camRef.current += (camTarget - camRef.current) * 0.12;
+  const camX = camRef.current + shakeX;
   const sx = (x: number) => (x - camX) * scale;
   const sy = (y: number) => (y + shakeY) * scale;
   const p = game.player;

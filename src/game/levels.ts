@@ -82,64 +82,47 @@ export function generateLevel(level: number): LevelDef {
   let cursorX = 420;
   let cursorY = GROUND_Y;
 
-  const segments = 10 + Math.floor(difficulty * 10) + volume;
+  const segments = 8 + Math.floor(difficulty * 5) + volume;
   for (let i = 0; i < segments; i++) {
-    const gap = 60 + rand() * (55 + difficulty * 55); // 60..170, comfortably jumpable
-    const rise = (rand() - 0.42) * 150; // ledges drift up and down
-    const y = Math.max(170, Math.min(GROUND_Y, cursorY + rise));
-    const isGround = y >= GROUND_Y - 4;
-    const w = isGround ? 260 + rand() * 320 : 150 + rand() * 170;
+    // Red Ball-style: mostly continuous ground, gentle height changes,
+    // short gaps. Floating ledges are optional pearl detours, never the
+    // only way forward.
+    const gap = i % 3 === 2 ? 55 + rand() * (35 + difficulty * 45) : 0;
+    const y = Math.max(330, Math.min(GROUND_Y + 20, cursorY + (rand() - 0.5) * 90));
+    const w = 320 + rand() * 220;
     const x = cursorX + gap;
-    const moving = volume >= 3 && !isGround && rand() < 0.3;
-    platforms.push({
-      x,
-      y,
-      w,
-      kind: moving ? 'moving' : isGround ? 'ground' : 'ledge',
-      moveRange: moving ? 60 + rand() * 60 : undefined,
-      moveSpeed: moving ? 0.7 + rand() * 0.7 : undefined,
-      phase: moving ? rand() * Math.PI * 2 : undefined,
-    });
+    platforms.push({ x, y, w, kind: 'ground' });
 
-    // Pearls: an arc over the gap, plus a row on wide platforms.
-    const arcN = 3;
-    for (let p = 0; p < arcN; p++) {
-      const t = (p + 1) / (arcN + 1);
-      pearls.push({
-        x: cursorX + gap * t,
-        y: Math.min(cursorY, y) - 60 - Math.sin(t * Math.PI) * 55,
-        taken: false,
-      });
-    }
-    if (w > 300 && rand() < 0.8) {
-      for (let p = 0; p < 3; p++) {
-        pearls.push({ x: x + 60 + p * 46, y: y - 44, taken: false });
+    if (gap > 0) {
+      for (let pIdx = 0; pIdx < 3; pIdx++) {
+        const t = (pIdx + 1) / 4;
+        pearls.push({ x: cursorX + gap * t, y: Math.min(cursorY, y) - 70 - Math.sin(t * Math.PI) * 50, taken: false });
       }
     }
-
-    // Hazards scale with difficulty; never on the first segments.
-    if (i >= 2 && w > 240 && rand() < 0.25 + difficulty * 0.45) {
-      const ex = x + 50 + rand() * (w - 130);
-      enemies.push({
-        x: ex,
-        y,
-        minX: x + 24,
-        maxX: x + w - 56,
-        speed: 42 + rand() * 40 + difficulty * 55,
-        dir: rand() < 0.5 ? 1 : -1,
-        alive: true,
-      });
+    // Pearl row on the ground + optional ledge above with more pearls.
+    for (let pIdx = 0; pIdx < 4; pIdx++) pearls.push({ x: x + 70 + pIdx * 48, y: y - 52, taken: false });
+    if (rand() < 0.55) {
+      const lx = x + 90 + rand() * (w - 320);
+      const ly = y - 150;
+      const moving = volume >= 3 && rand() < 0.35;
+      platforms.push({ x: lx, y: ly, w: 190, kind: moving ? 'moving' : 'ledge',
+        moveRange: moving ? 55 : undefined, moveSpeed: moving ? 0.8 : undefined, phase: rand() * 6.28 });
+      for (let pIdx = 0; pIdx < 3; pIdx++) pearls.push({ x: lx + 35 + pIdx * 55, y: ly - 46, taken: false });
     }
-    if (i >= 3 && w > 280 && rand() < 0.18 + difficulty * 0.4) {
-      spikes.push({ x: x + 70 + rand() * (w - 190), y, w: 54 });
+    if (i >= 2 && rand() < 0.3 + difficulty * 0.35) {
+      const ex = x + 90 + rand() * (w - 220);
+      enemies.push({ x: ex, y, minX: x + 40, maxX: x + w - 70,
+        speed: 34 + rand() * 26 + difficulty * 36, dir: rand() < 0.5 ? 1 : -1, alive: true });
     }
-
+    if (i >= 4 && rand() < 0.12 + difficulty * 0.3) {
+      spikes.push({ x: x + 120 + rand() * (w - 280), y, w: 50 });
+    }
     cursorX = x + w;
     cursorY = y;
   }
 
   // Goal island.
-  const goalGap = 90;
+  const goalGap = 70;
   const goalPlatform: Platform = {
     x: cursorX + goalGap,
     y: GROUND_Y,
