@@ -1,5 +1,7 @@
 name: Build Bubble APK
 on: [workflow_dispatch, push]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,3 +19,9 @@ jobs:
         with:
           name: bubble-apk
           path: android/app/build/outputs/apk/release/*.apk
+      - name: Publish APK to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk bubble.apk
+          gh release create latest --title "Bubble APK (latest)" --notes "Auto-built by CI from ${{ github.sha }}" bubble.apk || gh release upload latest bubble.apk --clobber
