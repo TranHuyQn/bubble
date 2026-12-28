@@ -1,12 +1,34 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { createGame, GameState, Input, medalFor, PHYSICS, stepGame } from '../game/engine';
+import { createGame, GameEvent, GameState, Input, medalFor, PHYSICS, stepGame } from '../game/engine';
 import { generateLevel, platformXAt } from '../game/levels';
+import { isMuted, playSfx, setMuted, startMusic } from '../sound';
 
 const WORLD_H = 560;
-const VOLUME_SKY = ['#7dd3fc', '#6ee7b7', '#fda4af', '#334155', '#c4b5fd'];
-const VOLUME_GROUND = ['#16a34a', '#059669', '#e11d48', '#475569', '#7c3aed'];
+const SKY: [string, string][] = [
+  ['#38bdf8', '#bae6fd'],
+  ['#34d399', '#d1fae5'],
+  ['#fb7185', '#ffe4e6'],
+  ['#1e293b', '#475569'],
+  ['#a78bfa', '#ede9fe'],
+];
+const GROUND_TOP = ['#22c55e', '#10b981', '#f43f5e', '#64748b', '#8b5cf6'];
+const CONFETTI = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc'];
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+  gravity: number;
+  shape: 'circle' | 'rect' | 'star';
+}
 
 interface Props {
   level: number;
@@ -18,35 +40,136 @@ interface Props {
 export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
   const [size, setSize] = useState({ w: 360, h: 420 });
   const [, setFrame] = useState(0);
+  const [mutedUi, setMutedUi] = useState(isMuted());
   const gameRef = useRef<GameState>(createGame(generateLevel(level)));
   const inputRef = useRef<Input>({ left: false, right: false, jump: false });
+  const particlesRef = useRef<Particle[]>([]);
+  const squashRef = useRef(0); // >0 squashed, <0 stretched; decays to 0
+  const shakeRef = useRef(0);
+  const trailRef = useRef<{ x: number; y: number; life: number }[]>([]);
   const doneRef = useRef(false);
   const game = gameRef.current;
   const volume = game.def.volume;
 
   useEffect(() => {
     gameRef.current = createGame(generateLevel(level));
+    particlesRef.current = [];
+    trailRef.current = [];
     doneRef.current = false;
+    startMusic();
+
+    const burst = (
+      x: number,
+      y: number,
+      n: number,
+      colors: string[],
+      speed: number,
+      shape: Particle['shape'] = 'circle',
+      gravity = 500,
+    ) => {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = speed * (0.35 + Math.random() * 0.85);
+        particlesRef.current.push({
+          x,
+          y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v - speed * 0.45,
+          life: 0,
+          maxLife: 0.45 + Math.random() * 0.55,
+          size: 4 + Math.random() * 7,
+          color: colors[i % colors.length],
+          gravity,
+          shape,
+        });
+      }
+    };
+
+    const onEvent = (e: GameEvent, g: GameState) => {
+      const p = g.player;
+      switch (e) {
+        case 'jump':
+          playSfx('jump');
+          squashRef.current = -0.35;
+          burst(p.x, p.y + 22, 7, ['#ffffff', '#e0f2fe'], 130);
+          break;
+        case 'land':
+          playSfx('land');
+          squashRef.current = 0.42;
+          burst(p.x, p.y + 22, 9, ['#ffffff', '#fef9c3'], 150);
+          break;
+        case 'pearl':
+          playSfx('pearl');
+          burst(p.x, p.y - 10, 10, ['#fde047', '#fef9c3', '#ffffff'], 170, 'star', 260);
+          break;
+        case 'stomp':
+          playSfx('stomp');
+          squashRef.current = -0.3;
+          burst(p.x, p.y + 26, 14, ['#fb7185', '#fda4af', '#ffffff'], 230, 'star');
+          break;
+        case 'hurt':
+          playSfx('hurt');
+          shakeRef.current = 9;
+          burst(p.x, p.y, 16, ['#ef4444', '#fca5a5', '#ffffff'], 260);
+          break;
+        case 'win':
+          playSfx('win');
+          for (let i = 0; i < 5; i++) {
+            burst(p.x + (i - 2) * 70, p.y - 130, 22, CONFETTI, 300, 'rect', 420);
+          }
+          break;
+        case 'die':
+          playSfx('lose');
+          shakeRef.current = 12;
+          burst(p.x, p.y, 26, ['#bae6fd', '#38bdf8', '#ffffff'], 300);
+          break;
+      }
+    };
+
     let raf = 0;
     let last = Date.now();
     let acc = 0;
     const loop = () => {
       const now = Date.now();
-      acc += Math.min(0.1, (now - last) / 1000);
+      const frameDt = Math.min(0.1, (now - last) / 1000);
+      acc += frameDt;
       last = now;
       const step = 1 / 120;
       while (acc >= step) {
-        stepGame(gameRef.current, inputRef.current, step);
+        const g = stepGame(gameRef.current, inputRef.current, step);
+        for (const e of g.events) onEvent(e, g);
         acc -= step;
       }
-      setFrame((f) => f + 1);
+      // Particles, squash, shake, bubble trail.
       const g = gameRef.current;
+      particlesRef.current = particlesRef.current.filter((pt) => {
+        pt.life += frameDt;
+        pt.vy += pt.gravity * frameDt;
+        pt.x += pt.vx * frameDt;
+        pt.y += pt.vy * frameDt;
+        return pt.life < pt.maxLife;
+      });
+      squashRef.current *= Math.pow(0.0015, frameDt);
+      shakeRef.current *= Math.pow(0.0005, frameDt);
+      if (g.status === 'playing' && Math.abs(g.player.vx) > 120 && Math.random() < 0.5) {
+        trailRef.current.push({
+          x: g.player.x - g.player.facing * 20,
+          y: g.player.y + 8,
+          life: 0,
+        });
+      }
+      trailRef.current = trailRef.current.filter((t) => {
+        t.life += frameDt;
+        t.y -= 42 * frameDt;
+        return t.life < 0.55;
+      });
+      setFrame((f) => f + 1);
       if (g.status !== 'playing' && !doneRef.current) {
         doneRef.current = true;
         setTimeout(() => {
           if (g.status === 'won') onWin(medalFor(g), g.pearlsCollected, g.def.pearls.length);
           else onDie();
-        }, 650);
+        }, 1100);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -57,15 +180,20 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
 
   const scale = size.h / WORLD_H;
   const viewW = size.w / scale;
-  const camX = Math.max(
-    0,
-    Math.min(game.def.width - viewW, game.player.x - viewW * 0.38),
-  );
+  const shakeX = (Math.random() - 0.5) * shakeRef.current;
+  const shakeY = (Math.random() - 0.5) * shakeRef.current;
+  const camX =
+    Math.max(0, Math.min(game.def.width - viewW, game.player.x - viewW * 0.38)) + shakeX;
   const sx = (x: number) => (x - camX) * scale;
-  const sy = (y: number) => y * scale;
+  const sy = (y: number) => (y + shakeY) * scale;
   const p = game.player;
   const r = PHYSICS.playerRadius;
-  const blink = p.invulnerable > 0 && Math.floor(game.time * 12) % 2 === 0;
+  const blinkEyes = Math.floor(game.time * 1.4) % 4 === 0 && game.time % 1 > 0.82;
+  const invulnBlink = p.invulnerable > 0 && Math.floor(game.time * 12) % 2 === 0;
+  const squash = squashRef.current;
+  const stretchFromFall = p.onGround ? 0 : Math.max(-0.22, Math.min(0.22, p.vy / 4200));
+  const scaleY = 1 - squash + stretchFromFall;
+  const scaleX = 1 + squash * 0.8 - stretchFromFall * 0.6;
 
   const bind = (key: keyof Input) => ({
     onPressIn: () => {
@@ -89,12 +217,60 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
         <Text style={styles.hudText}>
           ● {game.pearlsCollected}/{game.def.pearls.length}
         </Text>
+        <Pressable
+          hitSlop={10}
+          onPress={() => {
+            const next = !mutedUi;
+            setMuted(next);
+            setMutedUi(next);
+          }}
+        >
+          <Text style={styles.hudText}>{mutedUi ? '🔇' : '🔊'}</Text>
+        </Pressable>
       </View>
 
       <View
-        style={[styles.arena, { backgroundColor: VOLUME_SKY[volume - 1] }]}
-        onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        style={styles.arena}
+        onLayout={(e) =>
+          setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
+        }
       >
+        <LinearGradient colors={SKY[volume - 1]} style={StyleSheet.absoluteFill} />
+
+        {/* sun / moon */}
+        <View
+          style={{
+            position: 'absolute',
+            right: 34,
+            top: 22,
+            width: 52,
+            height: 52,
+            borderRadius: 99,
+            backgroundColor: volume === 4 ? '#e2e8f0' : '#fde047',
+            opacity: 0.95,
+          }}
+        />
+
+        {/* drifting clouds, parallax */}
+        {[0, 1, 2, 3, 4].map((i) => {
+          const drift = game.time * (6 + i * 3);
+          const x = (((i * 300 + drift - camX * 0.22) % (size.w + 260)) + size.w + 260) % (size.w + 260) - 150;
+          return (
+            <Text
+              key={i}
+              style={{
+                position: 'absolute',
+                left: x,
+                top: 18 + (i % 3) * 42,
+                fontSize: 34 + (i % 3) * 10,
+                opacity: 0.85,
+              }}
+            >
+              ☁️
+            </Text>
+          );
+        })}
+
         {/* distant hills, parallax */}
         {[0, 1, 2, 3].map((i) => (
           <View
@@ -102,14 +278,21 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
             style={[
               styles.hill,
               {
-                left: ((i * 340 - camX * 0.35) % (size.w + 340)) - 120,
-                bottom: size.h * 0.12,
+                left: (((i * 340 - camX * 0.35) % (size.w + 340)) + size.w + 340) % (size.w + 340) - 160,
+                bottom: size.h * 0.1,
                 width: 300 * scale + 60,
                 height: 150 * scale + 30,
               },
             ]}
           />
         ))}
+
+        {/* water at the bottom */}
+        <View style={[styles.water, { height: 34 * scale + 12 }]}>
+          <Text style={{ fontSize: 17 * scale, color: 'rgba(255,255,255,0.75)', letterSpacing: 6 }}>
+            {'∿∿∿∿∿∿∿∿∿∿∿∿∿∿∿∿∿∿∿∿'}
+          </Text>
+        </View>
 
         {game.def.platforms.map((plat, i) => {
           const x = platformXAt(plat, game.time);
@@ -123,13 +306,26 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
                 left: sx(x),
                 top: sy(plat.y),
                 width: plat.w * scale,
-                height: isGround ? size.h - sy(plat.y) : 22 * scale,
-                backgroundColor: isGround ? '#92400e' : '#a16207',
-                borderTopWidth: 10 * scale,
-                borderTopColor: VOLUME_GROUND[volume - 1],
-                borderRadius: isGround ? 0 : 8,
+                height: isGround ? size.h - sy(plat.y) : 24 * scale,
+                backgroundColor: isGround ? '#92400e' : '#b45309',
+                borderTopWidth: 11 * scale,
+                borderTopColor: GROUND_TOP[volume - 1],
+                borderRadius: isGround ? 0 : 9,
               }}
-            />
+            >
+              {isGround && (
+                <Text
+                  style={{
+                    color: 'rgba(0,0,0,0.22)',
+                    fontSize: 13 * scale,
+                    letterSpacing: 16,
+                    marginTop: 8 * scale,
+                  }}
+                >
+                  {'● ● ● ● ● ● ● ●'}
+                </Text>
+              )}
+            </View>
           );
         })}
 
@@ -140,8 +336,8 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
               style={{
                 position: 'absolute',
                 left: sx(s.x),
-                top: sy(s.y) - 20 * scale,
-                fontSize: 22 * scale,
+                top: sy(s.y) - 21 * scale,
+                fontSize: 23 * scale,
                 color: '#334155',
                 letterSpacing: -4,
               }}
@@ -151,50 +347,68 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
           ),
         )}
 
-        {game.def.pearls.map((pearl, i) =>
-          pearl.taken || pearl.x < camX - 40 || pearl.x > camX + viewW + 40 ? null : (
+        {game.def.pearls.map((pearl, i) => {
+          if (pearl.taken || pearl.x < camX - 40 || pearl.x > camX + viewW + 40) return null;
+          const bob = Math.sin(game.time * 3.2 + i * 0.9) * 4;
+          const pulse = 1 + Math.sin(game.time * 4.5 + i) * 0.14;
+          return (
             <View
               key={i}
               style={{
                 position: 'absolute',
-                left: sx(pearl.x) - 8 * scale,
-                top: sy(pearl.y) - 8 * scale,
-                width: 16 * scale,
-                height: 16 * scale,
+                left: sx(pearl.x) - 8 * scale * pulse,
+                top: sy(pearl.y + bob) - 8 * scale * pulse,
+                width: 16 * scale * pulse,
+                height: 16 * scale * pulse,
                 borderRadius: 99,
                 backgroundColor: '#fef08a',
                 borderWidth: 2,
                 borderColor: '#eab308',
               }}
-            />
-          ),
-        )}
+            >
+              <View
+                style={{
+                  position: 'absolute',
+                  left: '22%',
+                  top: '16%',
+                  width: '34%',
+                  height: '34%',
+                  borderRadius: 99,
+                  backgroundColor: '#ffffff',
+                }}
+              />
+            </View>
+          );
+        })}
 
-        {game.def.enemies.map((e, i) =>
-          !e.alive || e.x < camX - 60 || e.x > camX + viewW + 60 ? null : (
+        {game.def.enemies.map((e, i) => {
+          if (!e.alive || e.x < camX - 60 || e.x > camX + viewW + 60) return null;
+          const wiggle = Math.sin(game.time * 14 + i * 2) * 7;
+          const bob = Math.abs(Math.sin(game.time * 9 + i)) * 3;
+          return (
             <Text
               key={i}
               style={{
                 position: 'absolute',
                 left: sx(e.x),
-                top: sy(e.y) - 34 * scale,
+                top: sy(e.y) - (34 + bob) * scale,
                 fontSize: 30 * scale,
-                transform: [{ scaleX: e.dir }],
+                transform: [{ scaleX: e.dir }, { rotate: `${wiggle}deg` }],
               }}
             >
               🦀
             </Text>
-          ),
-        )}
+          );
+        })}
 
-        {/* goal flag */}
+        {/* goal flag, waving */}
         <View
           style={{
             position: 'absolute',
             left: sx(game.def.goalX),
-            top: sy(game.def.goalY) - 110 * scale,
+            top: sy(game.def.goalY) - 112 * scale,
             width: 5 * scale,
-            height: 110 * scale,
+            height: 112 * scale,
             backgroundColor: '#f8fafc',
           }}
         />
@@ -202,14 +416,34 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
           style={{
             position: 'absolute',
             left: sx(game.def.goalX) + 4 * scale,
-            top: sy(game.def.goalY) - 112 * scale,
-            fontSize: 34 * scale,
+            top: sy(game.def.goalY) - 114 * scale,
+            fontSize: 36 * scale,
+            transform: [{ rotate: `${Math.sin(game.time * 5) * 7}deg` }],
           }}
         >
           🚩
         </Text>
 
-        {/* the bubble */}
+        {/* bubble trail */}
+        {trailRef.current.map((t, i) => (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: sx(t.x) - 6 * scale,
+              top: sy(t.y) - 6 * scale,
+              width: 12 * scale,
+              height: 12 * scale,
+              borderRadius: 99,
+              borderWidth: 1.5,
+              borderColor: 'rgba(255,255,255,0.8)',
+              backgroundColor: 'rgba(186,230,253,0.35)',
+              opacity: 1 - t.life / 0.55,
+            }}
+          />
+        ))}
+
+        {/* the bubble hero: squash & stretch, blinking eyes, glossy highlight */}
         <View
           style={{
             position: 'absolute',
@@ -218,35 +452,100 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
             width: r * 2 * scale,
             height: r * 2 * scale,
             borderRadius: 99,
-            backgroundColor: 'rgba(186,230,253,0.75)',
+            backgroundColor: 'rgba(125,211,252,0.8)',
             borderWidth: 2.5,
-            borderColor: '#0284c7',
-            opacity: blink ? 0.35 : 1,
-            transform: [{ rotate: `${p.roll}rad` }],
+            borderColor: '#0369a1',
+            opacity: invulnBlink ? 0.35 : 1,
+            transform: [{ scaleX }, { scaleY }],
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Text style={{ fontSize: 15 * scale }}>{game.status === 'dead' ? '×_×' : '•‿•'}</Text>
+          <View
+            style={{
+              position: 'absolute',
+              left: '16%',
+              top: '10%',
+              width: '36%',
+              height: '26%',
+              borderRadius: 99,
+              backgroundColor: 'rgba(255,255,255,0.85)',
+              transform: [{ rotate: '-24deg' }],
+            }}
+          />
+          <Text
+            style={{
+              fontSize: 15 * scale,
+              transform: [{ translateX: p.facing * 3 * scale }],
+            }}
+          >
+            {game.status === 'dead' ? '×_×' : blinkEyes ? '–‿–' : '•‿•'}
+          </Text>
+          <Text style={{ fontSize: 9 * scale, color: '#fda4af', marginTop: -3 * scale }}>
+            ●&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;●
+          </Text>
         </View>
+
+        {/* particles */}
+        {particlesRef.current.map((pt, i) => {
+          const fade = 1 - pt.life / pt.maxLife;
+          if (pt.shape === 'star') {
+            return (
+              <Text
+                key={i}
+                style={{
+                  position: 'absolute',
+                  left: sx(pt.x),
+                  top: sy(pt.y),
+                  fontSize: pt.size * 1.7 * scale,
+                  color: pt.color,
+                  opacity: fade,
+                }}
+              >
+                ✦
+              </Text>
+            );
+          }
+          return (
+            <View
+              key={i}
+              style={{
+                position: 'absolute',
+                left: sx(pt.x),
+                top: sy(pt.y),
+                width: pt.size * scale,
+                height: pt.shape === 'rect' ? pt.size * 0.55 * scale : pt.size * scale,
+                borderRadius: pt.shape === 'rect' ? 2 : 99,
+                backgroundColor: pt.color,
+                opacity: fade,
+                transform: [{ rotate: `${pt.life * 540}deg` }],
+              }}
+            />
+          );
+        })}
 
         {game.status !== 'playing' && (
           <View style={styles.banner}>
-            <Text style={styles.bannerText}>{game.status === 'won' ? '🎉 Level clear!' : '💧 Bubble popped'}</Text>
+            <Text style={styles.bannerText}>
+              {game.status === 'won' ? '🎉 Level clear!' : '💧 Bubble popped'}
+            </Text>
           </View>
         )}
       </View>
 
       <View style={styles.controls}>
         <View style={styles.pad}>
-          <Pressable style={styles.btn} {...bind('left')}>
+          <Pressable style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]} {...bind('left')}>
             <Text style={styles.btnText}>◀</Text>
           </Pressable>
-          <Pressable style={styles.btn} {...bind('right')}>
+          <Pressable style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]} {...bind('right')}>
             <Text style={styles.btnText}>▶</Text>
           </Pressable>
         </View>
-        <Pressable style={[styles.btn, styles.jumpBtn]} {...bind('jump')}>
+        <Pressable
+          style={({ pressed }) => [styles.btn, styles.jumpBtn, pressed && styles.btnPressed]}
+          {...bind('jump')}
+        >
           <Text style={styles.btnText}>▲</Text>
         </Pressable>
       </View>
@@ -267,20 +566,29 @@ const styles = StyleSheet.create({
   arena: { flex: 1, marginHorizontal: 12, borderRadius: 20, overflow: 'hidden' },
   hill: {
     position: 'absolute',
-    backgroundColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.32)',
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
+  },
+  water: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(2,132,199,0.55)',
+    justifyContent: 'flex-start',
+    overflow: 'hidden',
   },
   banner: {
     position: 'absolute',
     alignSelf: 'center',
-    top: '38%',
-    backgroundColor: 'rgba(8,47,73,0.85)',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
+    top: '36%',
+    backgroundColor: 'rgba(8,47,73,0.88)',
+    paddingHorizontal: 24,
+    paddingVertical: 13,
     borderRadius: 16,
   },
-  bannerText: { color: '#f0f9ff', fontSize: 22, fontWeight: '800' },
+  bannerText: { color: '#f0f9ff', fontSize: 23, fontWeight: '800' },
   controls: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -296,7 +604,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#0ea5e9',
     alignItems: 'center',
     justifyContent: 'center',
+    borderBottomWidth: 5,
+    borderBottomColor: '#0369a1',
   },
-  jumpBtn: { backgroundColor: '#facc15', width: 80, height: 80 },
+  btnPressed: { transform: [{ translateY: 3 }], borderBottomWidth: 2 },
+  jumpBtn: { backgroundColor: '#facc15', borderBottomColor: '#a16207', width: 82, height: 82 },
   btnText: { color: '#082f49', fontSize: 26, fontWeight: '900' },
 });

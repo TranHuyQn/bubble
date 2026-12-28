@@ -26,7 +26,8 @@ npx expo start    # quét QR bằng Expo Go
 | `src/services.ts` | Ranh giới Store/Ads dạng interface + mock chạy trong Expo Go. Production thay bằng RevenueCat/expo-iap và mediation SDK mà không sửa core. |
 | `src/game/levels.ts` | Sinh 75 màn gốc theo seed: chuỗi nền/bục, ngọc, gai, cua tuần tra, bục di động (volume 3+), cờ đích. Khoảng cách nhảy bị chặn trong giới hạn vật lý. |
 | `src/game/engine.ts` | Engine platformer thuần, fixed-timestep 120Hz: trọng lực, lăn/nhảy (coyote time, nhảy ngắn/dài), đạp cua, gai, ngọc, checkpoint 1/3–2/3 màn, rơi nước mất tim hồi sinh tại checkpoint, huy chương theo tim + ngọc. |
-| `src/components/GameScreen.tsx` | Màn chơi cuộn ngang, camera bám bóng, parallax, nút ◀ ▶ ▲ cảm ứng, HUD tim/ngọc. |
+| `src/components/GameScreen.tsx` | Màn chơi cuộn ngang, camera bám bóng, parallax mây/đồi, mặt trời/trăng, sóng nước, hạt hiệu ứng (ngọc, đạp cua, tiếp đất, pháo giấy thắng), squash & stretch, rung màn hình khi đau, vệt bong bóng, nút ◀ ▶ ▲ cảm ứng, HUD tim/ngọc + tắt tiếng. |
+| `src/sound.ts` + `assets/sounds/` | Nhạc nền vòng lặp + 9 hiệu ứng âm thanh tự tổng hợp gốc (nhảy, tiếp đất, ngọc, đạp cua, đau, thắng, thua, mở khóa, click), phát qua expo-audio. |
 | `src/app/index.tsx` | UI: chọn volume/màn, thanh lượt chơi + đếm ngược, popup hết lượt / khóa volume / Premium, dev tools (chỉ `__DEV__`). |
 
 ## Cơ chế chính

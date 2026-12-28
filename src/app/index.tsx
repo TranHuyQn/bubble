@@ -32,6 +32,7 @@ import {
 } from '../core';
 import GameScreen from '../components/GameScreen';
 import { mockAds, mockStore } from '../services';
+import { playSfx, startMusic } from '../sound';
 import { clearSave, loadSave, storeSave } from '../storage';
 
 const CFG = DEFAULT_CONFIG;
@@ -98,6 +99,8 @@ export default function Home() {
   const nextLifeMs = msUntilNextLife(save, now, CFG);
 
   const startLevel = (level: number) => {
+    playSfx('click');
+    startMusic();
     const reason = levelLockReason(save, level, CFG);
     if (reason === 'volume-locked') return setSheet('volume');
     if (reason === 'not-reached') return;
@@ -143,6 +146,7 @@ export default function Home() {
     setBusy(false);
     if (result.ok && result.receipt && mockStore.validateReceipt(result.receipt, result.productId)) {
       commit(grantPremium(save, CFG));
+      playSfx('unlock');
       setSheet('none');
       Alert.alert('Premium unlocked', 'All levels open, unlimited lives, no ads.');
     } else {
@@ -179,7 +183,7 @@ export default function Home() {
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>Bubble</Text>
+          <Text style={styles.title}>🫧 Bubble</Text>
           <Pressable onPress={() => setSheet(save.premiumUnlocked ? 'none' : 'premium')}>
             <Text style={styles.premiumBadge}>{save.premiumUnlocked ? 'PREMIUM' : 'Go Premium'}</Text>
           </Pressable>
