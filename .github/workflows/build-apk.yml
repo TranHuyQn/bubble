@@ -1,5 +1,8 @@
 name: Build Bubble APK
 on: [workflow_dispatch, push]
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:

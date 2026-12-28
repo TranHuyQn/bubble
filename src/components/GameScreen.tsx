@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { createGame, GameEvent, GameState, Input, medalFor, PHYSICS, stepGame } from '../game/engine';
 import { generateLevel, platformXAt } from '../game/levels';
@@ -538,7 +538,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
         )}
       </View>
 
-      <View style={styles.controls}>
+      {!Platform.isTV && (<View style={styles.controls}>
         <View style={styles.pad}>
           <Pressable style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]} {...bind('left')}>
             <Text style={styles.btnText}>◀</Text>
@@ -553,7 +553,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
         >
           <Text style={styles.btnText}>▲</Text>
         </Pressable>
-      </View>
+      </View>)}
     </View>
   );
 }
