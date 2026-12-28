@@ -31,6 +31,7 @@ import {
   volumeOfLevel,
 } from '../core';
 import GameScreen from '../components/GameScreen';
+import { LinearGradient } from 'expo-linear-gradient';
 import { mockAds, mockStore } from '../services';
 import { playSfx, startMusic } from '../sound';
 import { clearSave, loadSave, storeSave } from '../storage';
@@ -226,6 +227,11 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.screen}>
+      <LinearGradient colors={['#38bdf8', '#bae6fd', '#dcfce7']} style={StyleSheet.absoluteFill} />
+      <Text style={{ position: 'absolute', left: 30, top: 26, fontSize: 44 }}>☁️</Text>
+      <Text style={{ position: 'absolute', right: 60, top: 40, fontSize: 36 }}>☁️</Text>
+      <Text style={{ position: 'absolute', right: 26, bottom: 18, fontSize: 54 }}>🌳</Text>
+      <Text style={{ position: 'absolute', left: 22, bottom: 14, fontSize: 46 }}>🌲</Text>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Text style={styles.title}>🫧 Bubble</Text>
@@ -405,9 +411,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#082f49' },
   content: { padding: 28, gap: 14, alignItems: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20 },
-  title: { color: '#f0f9ff', fontSize: 44, fontWeight: '800' },
+  title: { color: '#0369a1', fontSize: 52, fontWeight: '900', textShadowColor: '#ffffff', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
   meta: { color: '#bae6fd', fontSize: 14 },
-  hint: { color: '#bae6fd', textAlign: 'center', fontSize: 17 },
+  hint: { color: '#075985', textAlign: 'center', fontSize: 18, fontWeight: '700', backgroundColor: 'rgba(255,255,255,0.65)', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
   premiumBadge: {
     color: '#082f49',
     backgroundColor: '#facc15',
@@ -435,13 +441,15 @@ const styles = StyleSheet.create({
   },
   volumeTabActive: { backgroundColor: '#0284c7' },
   volumeText: { color: '#f0f9ff', fontWeight: '800', fontSize: 20 },
-  volumeName: { color: '#e0f2fe', fontSize: 22, fontWeight: '700' },
+  volumeName: { color: '#075985', fontSize: 24, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, width: '78%', justifyContent: 'center' },
   levelBtn: {
     width: '17%',
     aspectRatio: 1.15,
-    backgroundColor: '#38bdf8',
-    borderRadius: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    borderBottomWidth: 6,
+    borderBottomColor: '#0284c7',
     alignItems: 'center',
     justifyContent: 'center',
   },

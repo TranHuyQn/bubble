@@ -228,11 +228,11 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
           <Text style={styles.hudText}>✕</Text>
         </Pressable>
         <Text style={styles.hudText}>
-          Level {level} · {'♥'.repeat(Math.max(0, game.hearts))}
+          Màn {level} · {'❤️'.repeat(Math.max(0, game.hearts))}
           {'♡'.repeat(Math.max(0, 3 - game.hearts))}
         </Text>
         <Text style={styles.hudText}>
-          ● {game.pearlsCollected}/{game.def.pearls.length}
+          ⭐ {game.pearlsCollected}/{game.def.pearls.length}
         </Text>
         <Pressable
           hitSlop={10}
@@ -324,23 +324,22 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
                 top: sy(plat.y),
                 width: plat.w * scale,
                 height: isGround ? size.h - sy(plat.y) : 24 * scale,
-                backgroundColor: isGround ? '#92400e' : '#b45309',
-                borderTopWidth: 11 * scale,
+                backgroundColor: isGround ? '#a16207' : '#b45309',
+                borderTopWidth: 16 * scale,
                 borderTopColor: GROUND_TOP[volume - 1],
                 borderRadius: isGround ? 0 : 9,
               }}
             >
               {isGround && (
-                <Text
-                  style={{
-                    color: 'rgba(0,0,0,0.22)',
-                    fontSize: 13 * scale,
-                    letterSpacing: 16,
-                    marginTop: 8 * scale,
-                  }}
-                >
-                  {'● ● ● ● ● ● ● ●'}
-                </Text>
+                <>
+                  <Text style={{ color: 'rgba(0,0,0,0.18)', fontSize: 21 * scale, letterSpacing: 20, marginTop: 10 * scale }}>
+                    {'● ● ● ● ● ● ● ● ● ●'}
+                  </Text>
+                  <Text style={{ position: 'absolute', top: -34 * scale, left: (i % 3) * 90 * scale, fontSize: 30 * scale }}>
+                    {['🌳', '🌲', '🌻', '🌷'][i % 4]}
+                  </Text>
+                  <Text style={{ position: 'absolute', top: -22 * scale, right: 24 * scale, fontSize: 20 * scale }}>🌿</Text>
+                </>
               )}
             </View>
           );
@@ -366,35 +365,24 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
 
         {game.def.pearls.map((pearl, i) => {
           if (pearl.taken || pearl.x < camX - 40 || pearl.x > camX + viewW + 40) return null;
-          const bob = Math.sin(game.time * 3.2 + i * 0.9) * 4;
-          const pulse = 1 + Math.sin(game.time * 4.5 + i) * 0.14;
+          const bob = Math.sin(game.time * 3.2 + i * 0.9) * 5;
+          const pulse = 1 + Math.sin(game.time * 4.5 + i) * 0.16;
           return (
-            <View
+            <Text
               key={i}
               style={{
                 position: 'absolute',
-                left: sx(pearl.x) - 8 * scale * pulse,
-                top: sy(pearl.y + bob) - 8 * scale * pulse,
-                width: 16 * scale * pulse,
-                height: 16 * scale * pulse,
-                borderRadius: 99,
-                backgroundColor: '#fef08a',
-                borderWidth: 2,
-                borderColor: '#eab308',
+                left: sx(pearl.x) - 15 * scale,
+                top: sy(pearl.y + bob) - 15 * scale,
+                fontSize: 30 * scale * pulse,
+                transform: [{ rotate: `${Math.sin(game.time * 2.4 + i) * 18}deg` }],
+                textShadowColor: 'rgba(234,179,8,0.9)',
+                textShadowOffset: { width: 0, height: 0 },
+                textShadowRadius: 8,
               }}
             >
-              <View
-                style={{
-                  position: 'absolute',
-                  left: '22%',
-                  top: '16%',
-                  width: '34%',
-                  height: '34%',
-                  borderRadius: 99,
-                  backgroundColor: '#ffffff',
-                }}
-              />
-            </View>
+              ⭐
+            </Text>
           );
         })}
 
@@ -469,7 +457,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
             width: r * 2 * scale,
             height: r * 2 * scale,
             borderRadius: 99,
-            backgroundColor: 'rgba(125,211,252,0.8)',
+            backgroundColor: 'rgba(56,189,248,0.92)',
             borderWidth: 2.5,
             borderColor: '#0369a1',
             opacity: invulnBlink ? 0.35 : 1,
@@ -492,13 +480,13 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
           />
           <Text
             style={{
-              fontSize: 15 * scale,
+              fontSize: 21 * scale,
               transform: [{ translateX: p.facing * 3 * scale }],
             }}
           >
             {game.status === 'dead' ? '×_×' : blinkEyes ? '–‿–' : '•‿•'}
           </Text>
-          <Text style={{ fontSize: 9 * scale, color: '#fda4af', marginTop: -3 * scale }}>
+          <Text style={{ fontSize: 13 * scale, color: '#fb7185', marginTop: -3 * scale }}>
             ●&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;●
           </Text>
         </View>
@@ -579,11 +567,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
-  hudText: { color: '#f0f9ff', fontSize: 16, fontWeight: '700' },
-  arena: { flex: 1, marginHorizontal: 12, borderRadius: 20, overflow: 'hidden' },
+  hudText: { color: '#ffffff', fontSize: 21, fontWeight: '800', backgroundColor: 'rgba(8,47,73,0.55)', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', textShadowColor: 'rgba(0,0,0,0.4)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 3 },
+  arena: { flex: 1, overflow: 'hidden' },
   hill: {
     position: 'absolute',
-    backgroundColor: 'rgba(255,255,255,0.32)',
+    backgroundColor: 'rgba(74,222,128,0.5)',
     borderTopLeftRadius: 999,
     borderTopRightRadius: 999,
   },
