@@ -143,7 +143,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
       const frameDt = Math.min(0.1, (now - last) / 1000);
       acc += frameDt;
       last = now;
-      const step = 1 / 120;
+      const step = 1 / 60;
       while (acc >= step) {
         const g = stepGame(gameRef.current, inputRef.current, step);
         for (const e of g.events) onEvent(e, g);
@@ -160,7 +160,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
       });
       squashRef.current *= Math.pow(0.0015, frameDt);
       shakeRef.current *= Math.pow(0.0005, frameDt);
-      if (g.status === 'playing' && Math.abs(g.player.vx) > 120 && Math.random() < 0.5) {
+      if (g.status === 'playing' && false) {
         trailRef.current.push({
           x: g.player.x - g.player.facing * 20,
           y: g.player.y + 8,
@@ -273,18 +273,18 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
           const drift = game.time * (6 + i * 3);
           const x = (((i * 300 + drift - camX * 0.22) % (size.w + 260)) + size.w + 260) % (size.w + 260) - 150;
           return (
-            <Text
+            <View
               key={i}
               style={{
                 position: 'absolute',
                 left: x,
                 top: 18 + (i % 3) * 42,
-                fontSize: 34 + (i % 3) * 10,
-                opacity: 0.85,
+                width: 110 + (i % 3) * 30,
+                height: 34,
+                borderRadius: 99,
+                backgroundColor: 'rgba(255,255,255,0.85)',
               }}
-            >
-              ☁️
-            </Text>
+            />
           );
         })}
 
@@ -330,17 +330,6 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
                 borderRadius: isGround ? 0 : 9,
               }}
             >
-              {isGround && (
-                <>
-                  <Text style={{ color: 'rgba(0,0,0,0.18)', fontSize: 21 * scale, letterSpacing: 20, marginTop: 10 * scale }}>
-                    {'● ● ● ● ● ● ● ● ● ●'}
-                  </Text>
-                  <Text style={{ position: 'absolute', top: -34 * scale, left: (i % 3) * 90 * scale, fontSize: 30 * scale }}>
-                    {['🌳', '🌲', '🌻', '🌷'][i % 4]}
-                  </Text>
-                  <Text style={{ position: 'absolute', top: -22 * scale, right: 24 * scale, fontSize: 20 * scale }}>🌿</Text>
-                </>
-              )}
             </View>
           );
         })}
@@ -377,7 +366,7 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
         {game.def.pearls.map((pearl, i) => {
           if (pearl.taken || pearl.x < camX - 40 || pearl.x > camX + viewW + 40) return null;
           const bob = Math.sin(game.time * 3.2 + i * 0.9) * 5;
-          const pulse = 1 + Math.sin(game.time * 4.5 + i) * 0.16;
+          const pulse = 1;
           return (
             <Text
               key={i}
@@ -385,14 +374,11 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
                 position: 'absolute',
                 left: sx(pearl.x) - 15 * scale,
                 top: sy(pearl.y + bob) - 15 * scale,
-                fontSize: 30 * scale * pulse,
-                transform: [{ rotate: `${Math.sin(game.time * 2.4 + i) * 18}deg` }],
-                textShadowColor: 'rgba(234,179,8,0.9)',
-                textShadowOffset: { width: 0, height: 0 },
-                textShadowRadius: 8,
+                fontSize: 30 * scale * pulse, color: '#facc15',
+                
               }}
             >
-              ⭐
+              ★
             </Text>
           );
         })}
@@ -578,7 +564,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
   },
-  hudText: { color: '#ffffff', fontSize: 21, fontWeight: '800', backgroundColor: 'rgba(8,47,73,0.55)', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, overflow: 'hidden', textShadowColor: 'rgba(0,0,0,0.4)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 3 },
+  hudText: { color: '#ffffff', fontSize: 21, fontWeight: '800', backgroundColor: 'rgba(8,47,73,0.55)', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, overflow: 'hidden' },
   arena: { flex: 1, overflow: 'hidden' },
   hill: {
     position: 'absolute',
