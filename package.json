@@ -24,7 +24,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "tsx --test src/core.test.ts",
+    "test": "tsx --test src/core.test.ts src/game/engine.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "private": true

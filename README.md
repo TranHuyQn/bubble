@@ -11,7 +11,7 @@ màn chơi hay nhận diện của bất kỳ game nào khác.
 
 ```bash
 npm install
-npm test          # unit test cho core rules (7 test)
+npm test          # unit test core rules + game engine (13 test)
 npm run typecheck
 npx expo start    # quét QR bằng Expo Go
 ```
@@ -24,7 +24,10 @@ npx expo start    # quét QR bằng Expo Go
 | `src/core.ts` | Luật game thuần, không import React Native: khóa màn/volume, hồi lượt theo mốc thời gian tuyệt đối, trừ lượt, hồi đầy, cấp Premium, cổng quảng cáo. Test được bằng Node thuần. |
 | `src/storage.ts` | Lưu save bằng AsyncStorage (openLevel, medals, lives, mốc hồi lượt, cờ premium). |
 | `src/services.ts` | Ranh giới Store/Ads dạng interface + mock chạy trong Expo Go. Production thay bằng RevenueCat/expo-iap và mediation SDK mà không sửa core. |
-| `src/app/index.tsx` | UI: chọn volume/màn, thanh lượt chơi + đếm ngược, mini-game thu ngọc, popup hết lượt / khóa volume / Premium, dev tools (chỉ `__DEV__`). |
+| `src/game/levels.ts` | Sinh 75 màn gốc theo seed: chuỗi nền/bục, ngọc, gai, cua tuần tra, bục di động (volume 3+), cờ đích. Khoảng cách nhảy bị chặn trong giới hạn vật lý. |
+| `src/game/engine.ts` | Engine platformer thuần, fixed-timestep 120Hz: trọng lực, lăn/nhảy (coyote time, nhảy ngắn/dài), đạp cua, gai, ngọc, checkpoint 1/3–2/3 màn, rơi nước mất tim hồi sinh tại checkpoint, huy chương theo tim + ngọc. |
+| `src/components/GameScreen.tsx` | Màn chơi cuộn ngang, camera bám bóng, parallax, nút ◀ ▶ ▲ cảm ứng, HUD tim/ngọc. |
+| `src/app/index.tsx` | UI: chọn volume/màn, thanh lượt chơi + đếm ngược, popup hết lượt / khóa volume / Premium, dev tools (chỉ `__DEV__`). |
 
 ## Cơ chế chính
 
@@ -45,4 +48,4 @@ npx expo start    # quét QR bằng Expo Go
 1. Thay mock store bằng RevenueCat hoặc expo-iap + validate receipt phía server.
 2. Thay mock ads bằng mediation SDK (rewarded + interstitial).
 3. Remote Config thật cho `src/config.ts`.
-4. Gameplay/art/màn chơi riêng, âm thanh, icon, listing store.
+4. Art/âm thanh riêng, icon, listing store. Gameplay platformer thật đã có (engine + 75 màn sinh theo seed).

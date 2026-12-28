@@ -30,6 +30,7 @@ import {
   shouldShowInterstitial,
   volumeOfLevel,
 } from '../core';
+import GameScreen from '../components/GameScreen';
 import { mockAds, mockStore } from '../services';
 import { clearSave, loadSave, storeSave } from '../storage';
 
@@ -41,24 +42,13 @@ const fmtCountdown = (ms: number) => {
 
 type Sheet = 'none' | 'lives' | 'premium' | 'volume';
 
-interface Run {
-  level: number;
-  hearts: number;
-  pearls: number;
-  goal: number;
-  startedAt: number;
-  pearlPos: { x: number; y: number };
-  spikePos: { x: number; y: number };
-}
-
-const randPos = () => ({ x: 8 + Math.random() * 76, y: 10 + Math.random() * 68 });
 
 export default function Home() {
   const [save, setSave] = useState<SaveState | null>(null);
   const [now, setNow] = useState(Date.now());
   const [volume, setVolume] = useState(1);
   const [sheet, setSheet] = useState<Sheet>('none');
-  const [run, setRun] = useState<Run | null>(null);
+  const [playingLevel, setPlayingLevel] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState(CFG.premiumFallbackPrice);
   const saveRef = useRef<SaveState | null>(null);
@@ -112,49 +102,29 @@ export default function Home() {
     if (reason === 'volume-locked') return setSheet('volume');
     if (reason === 'not-reached') return;
     if (hasNoLives(save)) return setSheet('lives');
-    setRun({
-      level,
-      hearts: 3,
-      pearls: 0,
-      goal: 5 + Math.floor(level / 10),
-      startedAt: Date.now(),
-      pearlPos: randPos(),
-      spikePos: randPos(),
-    });
+    setPlayingLevel(level);
   };
 
-  const finishRun = async (won: boolean, heartsLeft: number) => {
-    if (!run) return;
-    const level = run.level;
-    setRun(null);
-    if (!won) {
-      const next = loseLife(save, Date.now(), CFG);
-      commit(next);
-      if (hasNoLives(next)) setSheet('lives');
-      return;
-    }
-    const medal = (heartsLeft >= 3 ? 3 : heartsLeft === 2 ? 2 : 1) as Medal;
+  const handleWin = async (medal: Medal, pearls: number, totalPearls: number) => {
+    const level = playingLevel ?? 1;
+    setPlayingLevel(null);
     let next = completeLevel(save, level, medal, CFG);
     if (shouldShowInterstitial(next, level, Date.now(), CFG)) {
       await mockAds.showInterstitial();
       next = { ...next, lastInterstitialAt: Date.now() };
     }
     commit(next);
-    Alert.alert('Level complete', `Medal: ${'★'.repeat(medal)}${'☆'.repeat(3 - medal)}`);
+    Alert.alert(
+      'Level complete',
+      `Medal: ${'★'.repeat(medal)}${'☆'.repeat(3 - medal)} · Pearls ${pearls}/${totalPearls}`,
+    );
   };
 
-  const tapPearl = () => {
-    if (!run) return;
-    const pearls = run.pearls + 1;
-    if (pearls >= run.goal) void finishRun(true, run.hearts);
-    else setRun({ ...run, pearls, pearlPos: randPos(), spikePos: randPos() });
-  };
-
-  const tapSpike = () => {
-    if (!run) return;
-    const hearts = run.hearts - 1;
-    if (hearts <= 0) void finishRun(false, 0);
-    else setRun({ ...run, hearts, spikePos: randPos() });
+  const handleDie = () => {
+    setPlayingLevel(null);
+    const next = loseLife(save, Date.now(), CFG);
+    commit(next);
+    if (hasNoLives(next)) setSheet('lives');
   };
 
   const watchRewarded = async () => {
@@ -192,33 +162,15 @@ export default function Home() {
     }
   };
 
-  if (run) {
+  if (playingLevel != null) {
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Level {run.level}</Text>
-          <Text style={styles.meta}>
-            {'♥'.repeat(run.hearts)} · Pearls {run.pearls}/{run.goal}
-          </Text>
-        </View>
-        <Text style={styles.hint}>Tap the pearl. Avoid the spike.</Text>
-        <View style={styles.arena}>
-          <Pressable
-            onPress={tapPearl}
-            style={[styles.pearl, { left: `${run.pearlPos.x}%`, top: `${run.pearlPos.y}%` }]}
-          >
-            <Text style={styles.pearlText}>●</Text>
-          </Pressable>
-          <Pressable
-            onPress={tapSpike}
-            style={[styles.spike, { left: `${run.spikePos.x}%`, top: `${run.spikePos.y}%` }]}
-          >
-            <Text style={styles.spikeText}>▲</Text>
-          </Pressable>
-        </View>
-        <Pressable style={styles.secondaryBtn} onPress={() => setRun(null)}>
-          <Text style={styles.secondaryText}>Quit level</Text>
-        </Pressable>
+        <GameScreen
+          level={playingLevel}
+          onWin={handleWin}
+          onDie={handleDie}
+          onQuit={() => setPlayingLevel(null)}
+        />
       </SafeAreaView>
     );
   }
