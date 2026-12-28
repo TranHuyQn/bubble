@@ -31,6 +31,9 @@ export const DEFAULT_CONFIG: GameConfig = {
   premiumFallbackPrice: '$4.99',
 };
 
+/** Temporary playtest build: every level open, no lives wait, no ads. */
+export const FREE_PLAY = true;
+
 export const VOLUME_NAMES = [
   'Lagoon',
   'Kelp Forest',

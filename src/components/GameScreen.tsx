@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { createGame, GameEvent, GameState, Input, medalFor, PHYSICS, stepGame } from '../game/engine';
 import { generateLevel, platformXAt } from '../game/levels';
 import { isMuted, playSfx, setMuted, startMusic } from '../sound';
+import { onBubbleKey, setGameKeysActive } from '../../modules/bubble-keys/src';
 
 const WORLD_H = 560;
 const SKY: [string, string][] = [
@@ -57,6 +58,12 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
     trailRef.current = [];
     doneRef.current = false;
     startMusic();
+    setGameKeysActive(true);
+    const offKeys = onBubbleKey((e) => {
+      if (e.key === 'left') inputRef.current.left = e.action === 'down';
+      if (e.key === 'right') inputRef.current.right = e.action === 'down';
+      if (e.key === 'jump') inputRef.current.jump = e.action === 'down';
+    });
 
     const burst = (
       x: number,
@@ -174,7 +181,11 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      offKeys();
+      setGameKeysActive(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level]);
 

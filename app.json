@@ -3,7 +3,7 @@
     "name": "Bubble",
     "slug": "bubble",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
@@ -16,7 +16,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.huy.bubble"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -24,7 +25,8 @@
     "plugins": [
       "expo-router",
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      "./plugins/withBubbleKeys.js"
     ],
     "scheme": "bubble"
   }

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DEFAULT_CONFIG, VOLUME_NAMES } from '../config';
+import { DEFAULT_CONFIG, FREE_PLAY, VOLUME_NAMES } from '../config';
 import {
   applyLifeRegen,
   completeLevel,
@@ -101,10 +101,12 @@ export default function Home() {
   const startLevel = (level: number) => {
     playSfx('click');
     startMusic();
-    const reason = levelLockReason(save, level, CFG);
-    if (reason === 'volume-locked') return setSheet('volume');
-    if (reason === 'not-reached') return;
-    if (hasNoLives(save)) return setSheet('lives');
+    if (!FREE_PLAY) {
+      const reason = FREE_PLAY ? 'open' : levelLockReason(save, level, CFG);
+      if (reason === 'volume-locked') return setSheet('volume');
+      if (reason === 'not-reached') return;
+      if (hasNoLives(save)) return setSheet('lives');
+    }
     setPlayingLevel(level);
   };
 
@@ -112,7 +114,7 @@ export default function Home() {
     const level = playingLevel ?? 1;
     setPlayingLevel(null);
     let next = completeLevel(save, level, medal, CFG);
-    if (shouldShowInterstitial(next, level, Date.now(), CFG)) {
+    if (!FREE_PLAY && shouldShowInterstitial(next, level, Date.now(), CFG)) {
       await mockAds.showInterstitial();
       next = { ...next, lastInterstitialAt: Date.now() };
     }
@@ -125,6 +127,7 @@ export default function Home() {
 
   const handleDie = () => {
     setPlayingLevel(null);
+    if (FREE_PLAY) return;
     const next = loseLife(save, Date.now(), CFG);
     commit(next);
     if (hasNoLives(next)) setSheet('lives');
@@ -184,12 +187,12 @@ export default function Home() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Text style={styles.title}>🫧 Bubble</Text>
-          <Pressable onPress={() => setSheet(save.premiumUnlocked ? 'none' : 'premium')}>
+          {!FREE_PLAY && (<Pressable onPress={() => setSheet(save.premiumUnlocked ? 'none' : 'premium')}>
             <Text style={styles.premiumBadge}>{save.premiumUnlocked ? 'PREMIUM' : 'Go Premium'}</Text>
-          </Pressable>
+          </Pressable>)}
         </View>
 
-        <Pressable style={styles.livesBar} onPress={() => !save.premiumUnlocked && setSheet('lives')}>
+        {!FREE_PLAY && (<Pressable style={styles.livesBar} onPress={() => !save.premiumUnlocked && setSheet('lives')}>
           <Text style={styles.livesText}>
             {save.premiumUnlocked
               ? '♥ Unlimited lives'
@@ -197,12 +200,12 @@ export default function Home() {
                 (nextLifeMs != null ? ` · next in ${fmtCountdown(nextLifeMs)}` : '')}
           </Text>
           <Text style={styles.meta}>★ Gold medals: {goldMedals(save)}</Text>
-        </Pressable>
+        </Pressable>)}
 
         <View style={styles.volumeRow}>
           {VOLUME_NAMES.map((name, i) => {
             const v = i + 1;
-            const unlocked = isVolumeUnlocked(save, v, CFG);
+            const unlocked = FREE_PLAY || isVolumeUnlocked(save, v, CFG);
             return (
               <Pressable
                 key={name}
@@ -219,14 +222,14 @@ export default function Home() {
         </View>
         <Text style={styles.volumeName}>
           {VOLUME_NAMES[volume - 1]}
-          {!isVolumeUnlocked(save, volume, CFG)
+          {!FREE_PLAY && !isVolumeUnlocked(save, volume, CFG)
             ? ` — needs ${missingGoldForVolume(save, volume, CFG)} more gold medals`
             : ''}
         </Text>
 
         <View style={styles.grid}>
           {levels.map((level) => {
-            const reason = levelLockReason(save, level, CFG);
+            const reason = FREE_PLAY ? 'open' : levelLockReason(save, level, CFG);
             const medal = save.medals[level - 1] ?? 0;
             return (
               <Pressable
