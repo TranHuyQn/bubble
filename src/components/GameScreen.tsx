@@ -323,8 +323,8 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
                 left: sx(x),
                 top: sy(plat.y),
                 width: plat.w * scale,
-                height: isGround ? size.h - sy(plat.y) : 24 * scale,
-                backgroundColor: isGround ? '#a16207' : '#b45309',
+                height: isGround ? size.h - sy(plat.y) : plat.kind === 'crate' ? 64 * scale : 24 * scale,
+                backgroundColor: isGround ? '#a16207' : plat.kind === 'crate' ? '#d97706' : '#b45309',
                 borderTopWidth: 16 * scale,
                 borderTopColor: GROUND_TOP[volume - 1],
                 borderRadius: isGround ? 0 : 9,
@@ -344,6 +344,17 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
             </View>
           );
         })}
+
+        {game.def.springs.map((sp, i) =>
+          sp.x < camX - 60 || sp.x > camX + viewW + 60 ? null : (
+            <Text key={`sp${i}`} style={{ position: 'absolute', left: sx(sp.x) - 22 * scale, top: sy(sp.y) - 30 * scale, fontSize: 34 * scale }}>🌀</Text>
+          ),
+        )}
+        {game.def.hearts.map((h, i) =>
+          h.taken || h.x < camX - 60 || h.x > camX + viewW + 60 ? null : (
+            <Text key={`h${i}`} style={{ position: 'absolute', left: sx(h.x) - 18 * scale, top: sy(h.y + Math.sin(game.time * 3 + i) * 5) - 18 * scale, fontSize: 36 * scale }}>❤️</Text>
+          ),
+        )}
 
         {game.def.spikes.map((s, i) =>
           s.x + s.w < camX - 40 || s.x > camX + viewW + 40 ? null : (
@@ -457,9 +468,9 @@ export default function GameScreen({ level, onWin, onDie, onQuit }: Props) {
             width: r * 2 * scale,
             height: r * 2 * scale,
             borderRadius: 99,
-            backgroundColor: 'rgba(56,189,248,0.92)',
+            backgroundColor: '#ef4444',
             borderWidth: 2.5,
-            borderColor: '#0369a1',
+            borderColor: '#7f1d1d',
             opacity: invulnBlink ? 0.35 : 1,
             transform: [{ scaleX }, { scaleY }],
             alignItems: 'center',

@@ -66,6 +66,8 @@ export function createGame(def: LevelDef): GameState {
     enemies: def.enemies.map((e) => ({ ...e })),
     spikes: def.spikes.map((s) => ({ ...s })),
     pearls: def.pearls.map((p) => ({ ...p })),
+    springs: def.springs.map((p) => ({ ...p })),
+    hearts: def.hearts.map((p) => ({ ...p })),
   };
   return {
     def: copy,
@@ -195,6 +197,23 @@ export function stepGame(state: GameState, input: Input, dt: number): GameState 
   for (const s of state.def.spikes) {
     if (overlapX(p.x, r * 0.7, s.x, s.w) && p.y + r > s.y - 16 && p.y + r < s.y + 12) {
       hurt(state, s.x + s.w / 2);
+    }
+  }
+
+  // Springs: big Red Ball-style bounce.
+  for (const sp of state.def.springs) {
+    if (Math.abs(p.x - sp.x) < 34 && p.y + r > sp.y - 26 && p.y + r < sp.y + 16 && p.vy >= -100) {
+      p.vy = -1180;
+      p.onGround = false;
+      state.events.push('jump');
+    }
+  }
+  // Heart pickups.
+  for (const h of state.def.hearts) {
+    if (!h.taken && Math.abs(p.x - h.x) < 44 && Math.abs(p.y - h.y) < 52) {
+      h.taken = true;
+      state.hearts = Math.min(5, state.hearts + 1);
+      state.events.push('pearl');
     }
   }
 

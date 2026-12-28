@@ -11,7 +11,7 @@ export interface Platform {
   x: number;
   y: number; // top surface
   w: number;
-  kind: 'ground' | 'ledge' | 'moving';
+  kind: 'ground' | 'ledge' | 'moving' | 'crate';
   /** Moving platforms oscillate horizontally around x. */
   moveRange?: number;
   moveSpeed?: number;
@@ -34,6 +34,8 @@ export interface Spike {
   w: number;
 }
 
+export interface Spring { x: number; y: number }
+export interface HeartPickup { x: number; y: number; taken: boolean }
 export interface Pearl {
   x: number;
   y: number;
@@ -51,6 +53,8 @@ export interface LevelDef {
   enemies: Enemy[];
   spikes: Spike[];
   pearls: Pearl[];
+  springs: Spring[];
+  hearts: HeartPickup[];
 }
 
 /** Deterministic PRNG so a level is identical on every device. */
@@ -76,6 +80,8 @@ export function generateLevel(level: number): LevelDef {
   const enemies: Enemy[] = [];
   const spikes: Spike[] = [];
   const pearls: Pearl[] = [];
+  const springs: Spring[] = [];
+  const hearts: HeartPickup[] = [];
 
   // Start island.
   platforms.push({ x: 0, y: GROUND_Y, w: 420, kind: 'ground' });
@@ -114,6 +120,9 @@ export function generateLevel(level: number): LevelDef {
       enemies.push({ x: ex, y, minX: x + 40, maxX: x + w - 70,
         speed: 34 + rand() * 26 + difficulty * 36, dir: rand() < 0.5 ? 1 : -1, alive: true });
     }
+    if (i >= 1 && rand() < 0.4) springs.push({ x: x + w - 70, y });
+    if (i >= 2 && rand() < 0.35) platforms.push({ x: x + 140 + rand() * (w - 300), y: y - 64, w: 64, kind: 'crate' });
+    if (i === Math.floor(segments / 2)) hearts.push({ x: x + w / 2, y: y - 90, taken: false });
     if (i >= 4 && rand() < 0.12 + difficulty * 0.3) {
       spikes.push({ x: x + 120 + rand() * (w - 280), y, w: 50 });
     }
@@ -145,6 +154,8 @@ export function generateLevel(level: number): LevelDef {
     enemies,
     spikes,
     pearls,
+    springs,
+    hearts,
   };
 }
 
